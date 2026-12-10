@@ -29,11 +29,7 @@ fn queue_file_ids(label: &str, ids: Vec<String>) {
     map.entry(label.to_string()).or_default().extend(ids);
 }
 
-// macOS traffic-light inset, vertically centred in the frontend title-bar strip.
-// Must track the strip height in TitleBarStrip.module.css (--titlebar-h); kept in
-// Rust, not tauri.conf.json, so the value lives with the window builders.
-#[cfg(target_os = "macos")]
-const TRAFFIC_LIGHT_INSET: (f64, f64) = (13.0, 18.0);
+// Native window chrome is used for both Windows and macOS in core mode.
 
 const WINDOW_STORE_FILE: &str = "window.json";
 const THEME_MODE_KEY: &str = "theme_mode";
@@ -129,17 +125,11 @@ pub fn build_main_window(app: &AppHandle) -> Result<WebviewWindow, String> {
     #[cfg(target_os = "windows")]
     let builder = builder
         .additional_browser_args("--enable-features=CertVerifierBuiltinFeature")
-        .decorations(false)
+        .decorations(true)
         .background_color(loading_background(app));
 
     #[cfg(target_os = "macos")]
     let builder = builder
-        .title_bar_style(tauri::TitleBarStyle::Overlay)
-        .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(
-            TRAFFIC_LIGHT_INSET.0,
-            TRAFFIC_LIGHT_INSET.1,
-        ))
         .theme(remembered_theme_mode(app).and_then(appearance_for));
 
     builder.build().map_err(|e| e.to_string())
@@ -171,23 +161,10 @@ fn build_window(app: &AppHandle, label: &str, url: &str) -> Result<WebviewWindow
     #[cfg(target_os = "windows")]
     let builder = builder
         .additional_browser_args("--enable-features=CertVerifierBuiltinFeature")
-        // Windows: no native title bar; the frontend draws its own controls in
-        // the title-bar strip (TitleBarStrip). macOS uses the overlay style below.
-        .decorations(false)
+        .decorations(true)
         .background_color(loading_background(app));
 
-    // macOS: keep the native frame but make the title bar an overlay so the
-    // frontend strip spans under the traffic lights, positioned to sit centred in
-    // the strip (matches the main window in tauri.conf.json). Linux keeps its
-    // native decorations.
-    #[cfg(target_os = "macos")]
-    let builder = builder
-        .title_bar_style(tauri::TitleBarStyle::Overlay)
-        .hidden_title(true)
-        .traffic_light_position(tauri::LogicalPosition::new(
-            TRAFFIC_LIGHT_INSET.0,
-            TRAFFIC_LIGHT_INSET.1,
-        ));
+    // macOS keeps its native title bar so controls never overlap the toolbar.
 
     builder.build().map_err(|e| e.to_string())
 }
